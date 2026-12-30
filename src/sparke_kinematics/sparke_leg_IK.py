@@ -23,40 +23,54 @@ class SparkeLeg():
 
     def solve_angles(self, Tm, x_ee, y_ee, z_ee):
         self.update_Tb0(Tm)
-        self.solve_theta1(y_ee, z_ee)
-        self.solve_theta3(x_ee, z_ee)
-        self.solve_theta2(x_ee, z_ee)
 
-    def solve_theta1(self, y_ee, z_ee): #CONFIRMED WORKING DO NOT GET RID OF
-        y_ee, z_ee = abs(y_ee), abs(z_ee)
-        y0, z0 = abs(self.t_b0[1, 3]), abs(self.t_b0[2, 3])
-        c = np.sqrt(((z_ee-z0)**2) + ((y_ee-y0)**2))
-        b = np.sqrt((c**2)-(self.len1**2))
-        thetaA = np.arctan2(abs(z_ee-z0), abs(y_ee-y0))
-        thetaB = np.arctan2(b, self.len1)
-        self.theta1 = thetaB - thetaA
+        target = np.array([x_ee, y_ee, z_ee, 1.0])
+        x, y, z, _ = np.linalg.solve(
+            np.asarray(self.t_b0), target
+        )
 
-    def solve_theta3(self, x_ee, z_ee):
-        x_ee, z_ee = abs(x_ee), abs(z_ee)
-        t_b1 = self.get_tb1()
-        x1, z1 = abs(t_b1[0,3]), abs(t_b1[2,3])
-        x1_ee = x_ee - x1
-        z1_ee = z_ee - z1
-        a = (x1_ee**2) + (z1_ee**2) - (self.len2**2) - (self.len3**2)
-        b = -2*self.len2*self.len3
-        self.theta3 = np.arccos(a/b)
+        depth = self.solve_theta1(y, z)
+        self.solve_theta3(x, depth)
+        self.solve_theta2(x, depth)
 
-    def solve_theta2(self, x_ee, z_ee):
-        x_ee, z_ee = abs(x_ee), abs(z_ee)
-        t_b1 = self.get_tb1()
-        x1, z1 = abs(t_b1[0,3]), abs(t_b1[2,3])
-        x1_3 = abs(x_ee - x1) * -1
-        z1_3 = z_ee - z1
-        alpha = np.arctan2(z1_3, x1_3)
-        c = np.sqrt((x1_3**2) + (z1_3**2))
-        a = (self.len3**2) - (self.len2**2) - (c**2)
-        b = -2*self.len2*c
-        beta = np.arccos(a/b)
+    def solve_theta1(self, y, z):
+        r_squared = y**2 + z**2
+        depth_squared = r_squared - self.len1**2
+
+        if depth_squared < -1e-12:
+            raise ValueError("Unreachable shoulder position")
+
+        depth = np.sqrt(max(0, depth_squared))
+
+        self.theta1 = (
+            np.arctan2(z, y)
+            + np.arctan2(depth, self.len1)
+        )
+
+        return depth
+
+    def solve_theta3(self, x, depth):
+        r = np.hypot(x, depth)
+
+        if (r < abs(self.len2 - self.len3) - 1e-12
+                or r > self.len2 + self.len3 + 1e-12):
+            raise ValueError("Unreachable foot position")
+
+        a = self.len2**2 + self.len3**2 - r**2
+        b = 2 * self.len2 * self.len3
+
+        self.theta3 = np.arccos(np.clip(a / b, -1, 1))
+
+    def solve_theta2(self, x, depth):
+        r = np.hypot(x, depth)
+
+        alpha = np.arctan2(depth, -x)
+
+        a = self.len2**2 + r**2 - self.len3**2
+        b = 2 * self.len2 * r
+
+        beta = np.arccos(np.clip(a / b, -1, 1))
+
         self.theta2 = alpha - beta
 
     def get_tb1(self):

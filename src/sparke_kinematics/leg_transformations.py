@@ -49,7 +49,7 @@ def create_T01(theta1):
     t01 = np.matrix([
         [1, 0, 0, 0],
         [0, np.cos(theta1), -np.sin(theta1), len1*np.cos(theta1)],
-        [0, np.sin(theta1), np.cos(theta1), -len1*np.sin(theta1)],
+        [0, np.sin(theta1), np.cos(theta1), len1*np.sin(theta1)],
         [0, 0, 0, 1],
     ])
     return t01
